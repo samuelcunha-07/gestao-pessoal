@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestao-pessoal-v1';
+const CACHE_NAME = 'gestao-pessoal-v2';
 
 const CORE_ASSETS = [
   './',
@@ -12,26 +12,28 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await Promise.allSettled(
-        CORE_ASSETS.map((url) => cache.add(url))
-      );
-    })
+    caches.open(CACHE_NAME)
+      .then(async (cache) => {
+        await Promise.allSettled(
+          CORE_ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' })))
+        );
+      })
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -77,6 +79,18 @@ self.addEventListener('fetch', (event) => {
           }
           return new Response('', { status: 503, statusText: 'Offline' });
         });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });
